@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f9faf6;color:#17211f;font:16px/1.75 system-ui,sans-serif}
+main{width:min(84vw,860px);padding:12vh 0;overflow-wrap:anywhere}h1{margin:32px 0 16px;font-size:clamp(40px,7vw,88px);letter-spacing:-.055em;line-height:1.12;font-weight:600}
+p{margin:0;color:#52645e;white-space:pre-wrap;font-size:clamp(17px,2vw,22px)}i{display:block;width:52px;height:52px;border:1px solid;border-radius:50%;box-shadow:12px 0,24px 0;color:#287659}
+.night{background:#111722;color:#f4f4ee;text-align:center}.night p{color:#c1cad4}.night i{margin:auto;box-shadow:inset -14px 0;color:#f7d991}
+</style></head><body class="{{.Template}}"><main><i></i><h1>{{.Title}}</h1><p>{{.Content}}</p></main></body></html>

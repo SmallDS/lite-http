@@ -1,0 +1,32 @@
+name: CI
+on:
+  pull_request:
+  push:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Go
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src golang:1.26.4-alpine3.23@sha256:18b460dd17542c2ba43299a633cf6ebfc1115101509531471d7cfce1019af083 sh -ec '
+            test -z "$(gofmt -l cmd internal web/embed.go)"
+            go vet ./...
+            go test ./...
+          '
+      - run: sh -n start.sh && docker compose config -q
+      - run: docker compose -f compose.yaml -f compose.wsl.yaml config -q
+      - run: docker build -t lite-http:local .
+      - run: sh docker/smoke.sh
+      - name: Verify repeated startup
+        run: |
+          sh start.sh
+          first=$(docker inspect -f '{{.Id}}' lite-http)
+          sh start.sh
+          test "$first" = "$(docker inspect -f '{{.Id}}' lite-http)"
+          docker compose down
