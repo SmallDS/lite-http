@@ -15,11 +15,6 @@ if ! docker info >/dev/null 2>&1; then
   echo "Cannot connect to Docker. Start Docker and check your permissions." >&2
   exit 1
 fi
-set -- -f compose.yaml
-if grep -qi microsoft /proc/sys/kernel/osrelease; then
-  # Preserve the original WSL volume even when the checkout is renamed.
-  set -- "$@" -p litehttp -f compose.wsl.yaml
-fi
 remote=ghcr.io/smallds/lite-http:latest
 if [ "$mode" = --pull ]; then
   docker pull "$remote"
@@ -33,9 +28,9 @@ elif [ "$mode" = auto ] && ! docker image inspect lite-http:local >/dev/null 2>&
   fi
 fi
 if [ "$mode" = --build ]; then
-  docker compose "$@" build
+  docker compose -f compose.yaml build
 fi
-docker compose "$@" up -d --no-build --pull never --wait --wait-timeout 90
+docker compose -f compose.yaml up -d --no-build --pull never --wait --wait-timeout 90
 echo "Lite HTTP  http://127.0.0.1:8080/"
 echo "Admin      http://127.0.0.1:8080/admin/"
 echo "Setup token recovery: docker exec lite-http lite-http setup-token"

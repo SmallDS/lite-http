@@ -1,6 +1,0 @@
-services:
-  lite-http:
-    volumes:
-      - state:/data
-volumes:
-  state:

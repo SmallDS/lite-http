@@ -6,15 +6,7 @@
 
 ## 一键启动
 
-需要 Docker 和 Docker Compose v2 或以上。Windows 使用默认 WSL 发行版中的 Docker，确保它已启动。
-
-**Windows** 下载并解压 [项目 ZIP](https://github.com/SmallDS/lite-http/archive/refs/heads/main.zip)，双击 `start.cmd`。容器健康后自动打开[管理面板](http://127.0.0.1:8080/admin/)。保持窗口打开，避免 WSL 空闲退出。首次设置使用下方命令获取一次性令牌。
-
-```powershell
-wsl.exe --exec docker exec lite-http lite-http setup-token
-```
-
-**Linux / WSL** 在终端执行以下命令。
+在已安装 Docker 和 Docker Compose v2 或更高版本的 Linux 主机上运行。
 
 ```sh
 git clone https://github.com/SmallDS/lite-http.git
@@ -22,11 +14,13 @@ cd lite-http
 sh start.sh
 ```
 
-访问[首页](http://127.0.0.1:8080/)或[管理面板](http://127.0.0.1:8080/admin/)。远程主机请按下文使用 SSH 隧道。首次设置使用 `docker exec lite-http lite-http setup-token`。
+打开[首页](http://127.0.0.1:8080/)或[管理面板](http://127.0.0.1:8080/admin/)。端口 8080 和 8443 默认只绑定宿主机回环地址。远程部署请先建立下文的 SSH 隧道。没有证书时只提供 HTTP。
 
-脚本优先使用本地镜像，缺失时尝试拉取 GHCR，拉取失败后自动从源码构建。重复运行会复用数据。两种脚本都支持 `--pull` 更新远程镜像，或 `--build` 重新构建当前源码。Windows 可用 `start.cmd --no-browser` 仅启动服务。停止服务可执行 `docker stop lite-http`，Windows 在命令前加 `wsl.exe --exec`。
+脚本优先使用本地镜像，缺失时从 GHCR 拉取，拉取失败后从源码构建。数据保存在项目目录的 `./data`，重复启动时自动复用。
 
-WSL 使用命名卷 `litehttp_state`，原生 Linux 使用项目下的 `./data`。不要混用。默认仅监听宿主机回环地址 8080 和 8443，没有证书时只提供 HTTP。若构建时无法访问默认 Go 代理，可在项目目录执行 `docker build --build-arg GOPROXY=https://goproxy.cn -t lite-http:local .`，再运行启动脚本。仅使用你信任的代理。
+- `sh start.sh --pull` 拉取最新镜像并启动。
+- `sh start.sh --build` 从当前源码重新构建并启动。
+- `docker compose down` 移除容器和项目网络，保留数据目录。
 
 ## 初始化与恢复
 
@@ -34,11 +28,11 @@ WSL 使用命名卷 `litehttp_state`，原生 Linux 使用项目下的 `./data`�
 2. 创建 [GitHub OAuth App](https://github.com/settings/applications/new)。Homepage URL 可填 `http://127.0.0.1:8080/`，Authorization callback URL 填 `http://127.0.0.1:8080/admin/callback`。复制向导中的建议值，保持浏览器访问地址、应用登记和面板配置一致。
 3. 在向导输入凭据，使用预期的管理员账号登录。成功后绑定 GitHub 数字 ID。服务端使用单次 state、浏览器绑定 Cookie 和 S256 PKCE，只在换取用户 ID 时使用 access token。会话仅存内存，容器重启后重新登录。
 
-```powershell
-wsl.exe --exec docker exec lite-http lite-http setup-token
+```sh
+docker exec lite-http lite-http setup-token
 ```
 
-在 Linux 上使用 `docker exec lite-http lite-http setup-token`。新令牌会作废未完成的授权流程。初始化完成后执行该命令会临时重开 `/admin/setup`，仍须使用原管理员 GitHub ID。CLI 无法将管理员换成其他账号。令牌只在自己的终端使用。
+新令牌会作废未完成的授权流程。初始化完成后执行该命令会临时重开 `/admin/setup`，仍须使用原管理员 GitHub ID。CLI 无法将管理员换成其他账号。令牌只在自己的终端使用。
 
 ### 远程访问与正式域名
 
@@ -71,20 +65,20 @@ ssh -L 8080:127.0.0.1:8080 user@server
 
 ## 备份与升级
 
-「设置」中的普通 JSON 仅备份网站设置和会话时长。恢复需现有证书及上传文件仍在本机。完整迁移请停机，备份整个 /data，保留符号链接、UID/GID 和权限。备份含 OAuth、DNS、ACME 和私钥，需加密保管，禁止提交到仓库。迁移时先还原至空卷，再启动相同版本验证。升级先备份，重建容器时沿用原卷，避免执行 down -v。
+「设置」中的普通 JSON 仅备份网站设置和会话时长。恢复需现有证书及上传文件仍在本机。完整迁移请停机，备份整个 /data，保留符号链接、UID/GID 和权限。备份含 OAuth、DNS、ACME 和私钥，需加密保管，禁止提交到仓库。迁移时先还原至空的 `./data` 目录，再启动相同版本验证。升级前先备份，重建容器时沿用原数据目录。
 
-以下示例在 WSL 的 Linux 目录操作，备份路径位于当前用户的主目录。先确保目标归档不存在。
+在项目根目录运行以下命令，将备份保存到当前用户的主目录。
 
 ```sh
 docker stop lite-http
 umask 077
-docker run --rm -v litehttp_state:/data:ro --entrypoint tar lite-http:local -C /data -czf - . > "$HOME/lite-http-$(date +%Y%m%d-%H%M%S).tgz"
+docker run --rm -v "$PWD/data:/data:ro" --entrypoint tar lite-http:local -C /data -czf - . > "$HOME/lite-http-$(date +%Y%m%d-%H%M%S).tgz"
 docker start lite-http
 ```
 
 ## 本地验证
 
-在 WSL 项目目录运行。生产镜像和测试镜像都无需挂载 Docker Socket。浏览器脚本使用独立容器、模拟 GitHub 和本地测试 CA，自动清理测试容器及临时卷。它会更新 docs/screenshots 下的截图，不使用真实账号。
+在项目根目录运行。生产镜像和测试镜像都无需挂载 Docker Socket。浏览器脚本使用独立容器、模拟 GitHub 和本地测试 CA，自动清理测试容器及临时卷。它会更新 docs/screenshots 下的截图，不使用真实账号。
 
 ```sh
 docker run --rm -v "$PWD:/src:ro" -w /src -v litehttp-go:/go -v litehttp-build:/root/.cache/go-build golang:1.26.4-alpine3.23 sh -ec '

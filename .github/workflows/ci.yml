@@ -20,7 +20,6 @@ jobs:
             go test ./...
           '
       - run: sh -n start.sh && docker compose config -q
-      - run: docker compose -f compose.yaml -f compose.wsl.yaml config -q
       - run: docker build -t lite-http:local .
       - run: sh docker/smoke.sh
       - name: Verify repeated startup
